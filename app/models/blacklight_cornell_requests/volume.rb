@@ -10,6 +10,9 @@ module BlacklightCornellRequests
       return_volumes = {}
 
       items.each do |i|
+        # Rare items shouldn't be requestable through volume selection and regular request methods. (Should be available through Aeon instead.)
+        next if i.rare
+
         enum_parts = i.enum_parts
         v = Volume.new(enum_parts[:enum], enum_parts[:chron], enum_parts[:year], [i])
         # Keep volumes unique. If a volume already exists, just add the item to its items array.
