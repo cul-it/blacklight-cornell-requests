@@ -86,7 +86,6 @@ module BlacklightCornellRequests
           end
         end
       end
-
       @ti = work_metadata.title
       @ill_link = work_metadata.ill_link
       # When we're entering the request system from a /catalog path, then we're starting
@@ -121,16 +120,13 @@ module BlacklightCornellRequests
             redirect_to "/request#{request.env['PATH_INFO']}?enum=#{vol.enum}&chron=#{vol.chron}&year=#{vol.year}"
             return
           end
-        end
-      end
-
-      # If a volume is selected, drop the items that don't match that volume -- no need
-      # to waste time calculating delivery methods for them
-      # TODO: This is a horribly inefficient approach. Make it better.
-      @volumes&.each do |v|
-        if v.select_option == params[:volume]
-          items = v.items
-          break
+        else
+          selected_volume = @volumes.find { |volume| volume.select_option == params[:volume] }
+          unless selected_volume
+            render 'shared/_volume_select'
+            return
+          end
+          items = selected_volume.items
         end
       end
 

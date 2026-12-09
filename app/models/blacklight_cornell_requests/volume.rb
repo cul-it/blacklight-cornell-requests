@@ -11,7 +11,7 @@ module BlacklightCornellRequests
 
       items.each do |i|
         # Rare items shouldn't be requestable through volume selection and regular request methods. (Should be available through Aeon instead.)
-        next if i.rare
+        next if i.respond_to?(:rare) && i.rare
 
         enum_parts = i.enum_parts
         v = Volume.new(enum_parts[:enum], enum_parts[:chron], enum_parts[:year], [i])
