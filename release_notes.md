@@ -1,5 +1,14 @@
 # Release Notes - blacklight-cornell-requests
 
+## [IN PROGRESS]
+### Changed
+- Improved the ordering of volumes in the volume selection list
+- Don't list RMC/Rare noncirculating volumes in the volume selection list (DACCESS-269)
+- Added check to prevent selection of nonexistent volumes
+
+### Fixed
+- Fix bug duplicating volumes in the volume selection list (DACCESS-269)
+
 ## [5.6] - 2026-08-28
 ### Added
 - ENV key to selectively disable Special Delivery options from appearing in the pickup locations list (DACCESS-976)
