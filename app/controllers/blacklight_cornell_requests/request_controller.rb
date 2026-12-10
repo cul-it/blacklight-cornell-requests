@@ -108,7 +108,8 @@ module BlacklightCornellRequests
         params[:volume] = "|#{params[:enum]}|#{params[:chron]}|#{params[:year]}|"
       end
 
-      # If this is a multivol item but no volume has been selected, show the appropriate screen
+      # If this is a multivol item but no volume has been selected, show the appropriate screen.
+      # If there is a selected volume, redirect to the request page for that volume.
       if @document['multivol_b']
         @volumes = Volume.volumes(items)
         if params[:volume].blank?
