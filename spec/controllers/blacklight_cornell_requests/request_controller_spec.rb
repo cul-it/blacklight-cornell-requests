@@ -95,6 +95,20 @@ module BlacklightCornellRequests
         get :magic_request, params: { bibid: bibid }
         expect(response).to redirect_to("/request/#{bibid}?enum=v.1&chron=&year=")
       end
+
+      it 'renders the volume selection if the selected volume is not available' do
+        doc = document.merge('multivol_b' => true)
+        allow_any_instance_of(RequestController)
+          .to receive_message_chain(:search_service, :fetch)
+          .and_return(doc)
+        allow(Volume).to receive(:volumes).and_return([
+          double(enum: 'v.1', chron: '', year: '', select_option: '|v.1|||' , items: [])
+        ])
+
+        get :magic_request, params: { bibid: bibid, enum: 'v.999', chron: '', year: '' }
+
+        expect(response).to render_template('shared/_volume_select')
+      end
     end
 
     describe '#magic_request delivery options' do
@@ -142,6 +156,7 @@ module BlacklightCornellRequests
             type: { 'id' => 'book' },
             location: { 'name' => 'Stacks', 'code' => 'main' },
             status: { 'status' => 'Available' },
+            rare: false,
             noncirculating?: false,
             minute_loan?: false
           )
