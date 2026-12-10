@@ -203,9 +203,8 @@ module BlacklightCornellRequests
       sorted_methods = DeliveryMethod.sorted_methods(options)
       fastest_method = sorted_methods[:fastest]
       @alternate_methods = sorted_methods[:alternate]
+
       # Add PDA if appropriate
-      # pda_data = PDA.pda_data(@document)
-      # if pda_data.present?
       if PDA.available?(@document)
         @alternate_methods = []
         fastest_method = { method: PDA }
@@ -240,21 +239,11 @@ module BlacklightCornellRequests
       @ill_link = work_metadata.ill_link
       @scanit_link = work_metadata.scanit_link
       @netid = user
-
       @name = @patron.display_name()
-
       @volume = params[:volume]
       session[:volume] = @volume
       @fod_data = get_fod_data user
       @items = fastest_method[:items]
-
-      @iis = ActiveSupport::HashWithIndifferentAccess.new
-      if !@document[:url_pda_display].blank? && !@document[:url_pda_display][0].blank?
-        pda_url = @document[:url_pda_display][0]
-        pda_url, note = pda_url.split('|')
-        @iis = { pda: { itemid: 'pda', url: pda_url, note: note } }
-      end
-
       @counter = params[:counter]
       @counter = session[:search][:counter] if @counter.blank? && session[:search].present?
       render fastest_method[:method]::TemplateName

@@ -188,12 +188,6 @@ module BlacklightCornellRequests
         get :magic_request, params: { bibid: bibid }
         expect(response).to render_template(L2L::TemplateName)
       end
-
-      it 'sets the PDA url and note if present in document' do
-        allow(PDA).to receive(:available?).and_return(true)
-        get :magic_request, params: { bibid: bibid }
-        expect(assigns(:iis)).to eq({ pda: { itemid: 'pda', url: 'http://example.com/pda', note: 'Sample note' } })
-      end
     end
 
     describe '#make_purchase_request' do

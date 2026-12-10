@@ -4,10 +4,7 @@
   %div.card-body
     %h3.item-title-request.blacklight-title_display
       =@ti
-      -if @iis.present?
-        -@iis.each do |copyn, copyd|
-          -if copyd[:item_enum].present?
-            = copyd[:item_enum]
+
     %div.request-author=@au
     %p
       %strong

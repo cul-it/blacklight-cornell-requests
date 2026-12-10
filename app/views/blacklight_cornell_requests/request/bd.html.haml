@@ -8,11 +8,6 @@
   %div.card-body
     %h3.item-title-request.blacklight-title_display
       =title
-      - Rails.logger.debug "mjc12a: iis: #{@iis}"
-      -if @iis.present?
-        -@iis.each do |copyn, copyd|
-          -if copyd[:item_enum].present?
-            = copyd[:item_enum]
 
     %div.request-author
       = author_display
