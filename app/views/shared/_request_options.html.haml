@@ -21,15 +21,6 @@
                   Cornell library to library
               %td
                 = delivery_estimate_display BlacklightCornellRequests::L2L.time
-          - elsif option[:method] == BlacklightCornellRequests::BD
-            %tr
-              %td
-                = link_to request_bd_path(@id) do
-                  %i.fa.fa-arrow-circle-right{'aria-hidden' => 'true'}
-                  BorrowDirect
-              %td
-                approximately
-                = delivery_estimate_display BlacklightCornellRequests::BD.time
           - elsif option[:method] == BlacklightCornellRequests::Hold
             %tr
               %td

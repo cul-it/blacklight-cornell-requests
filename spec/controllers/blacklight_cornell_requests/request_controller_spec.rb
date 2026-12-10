@@ -142,11 +142,10 @@ module BlacklightCornellRequests
           .to receive_message_chain(:search_service, :fetch)
           .and_return(document)
         allow(BlacklightCornellRequests::Patron).to receive(:new).and_return(patron_double)
-        allow(DeliveryMethod).to receive(:enabled_methods).and_return([L2L, BD, PDA, AskLibrarian])
-        allow(DeliveryMethod).to receive(:sorted_methods).and_return({ fastest: { method: L2L, items: ['item1'] }, alternate: [{ method: BD, items: ['item2'] }] })
+        allow(DeliveryMethod).to receive(:enabled_methods).and_return([L2L, PDA, AskLibrarian])
+        allow(DeliveryMethod).to receive(:sorted_methods).and_return({ fastest: { method: L2L, items: ['item1'] }, alternate: [{ method: ILL, items: ['item2'] }] })
         allow(DeliveryMethod).to receive(:available_folio_methods).and_return([])
         allow(PDA).to receive(:available?).and_return(false)
-        allow(BD).to receive(:available?).and_return(false)
         allow(AskLibrarian).to receive(:available?).and_return(true)
         allow_any_instance_of(RequestController).to receive(:user).and_return('testuser')
         allow(Work).to receive(:new).and_return(double(title: 'Test Title', author: 'Test Author', isbn: ['1234567890'], pub_info: 'Test Pub', ill_link: nil, call_number: nil, scanit_link: nil))
@@ -165,15 +164,8 @@ module BlacklightCornellRequests
 
       it 'sets fastest_method and alternate_methods' do
         get :magic_request, params: { bibid: bibid }
-        expect(assigns(:alternate_methods)).to eq([{ method: BD, items: ['item2'] }])
+        expect(assigns(:alternate_methods)).to eq([{ method: ILL, items: ['item2'] }])
         expect(assigns(:items)).to eq(['item1'])
-      end
-
-      it 'adds BD if BD.available? returns true' do
-        allow(BD).to receive(:available?).and_return(true)
-        allow_any_instance_of(RequestController).to receive(:bd_requestable_id).and_return('bdid')
-        get :magic_request, params: { bibid: bibid }
-        expect(assigns(:bd_id)).to eq('bdid')
       end
 
       it 'sets fastest_method to PDA if PDA.available?' do
@@ -221,18 +213,6 @@ module BlacklightCornellRequests
         allow(mailer).to receive(:deliver_now)
         post :make_purchase_request, params: { bibid: '123', name: 'Test', email: 'test@cornell.edu', reqstatus: 'Faculty', reqtitle: 'Book Title' }
         expect(flash[:success]).to eq('Success!')
-        expect(response).to render_template('shared/_flash_msg')
-      end
-    end
-
-    describe '#make_bd_request' do
-      before do
-        allow(I18n).to receive(:t).with('requests.success').and_return('Success!')
-      end
-
-      it 'sets flash[:error] and renders flash_msg partial if library_id is blank' do
-        post :make_bd_request, params: { bibid: '123', library_id: '', bd_id: '123' }
-        expect(flash[:error]).to eq('Please select a library pickup location.')
         expect(response).to render_template('shared/_flash_msg')
       end
     end
