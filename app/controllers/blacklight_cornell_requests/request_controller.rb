@@ -86,7 +86,6 @@ module BlacklightCornellRequests
           end
         end
       end
-
       @ti = work_metadata.title
       @ill_link = work_metadata.ill_link
       # When we're entering the request system from a /catalog path, then we're starting
@@ -109,7 +108,8 @@ module BlacklightCornellRequests
         params[:volume] = "|#{params[:enum]}|#{params[:chron]}|#{params[:year]}|"
       end
 
-      # If this is a multivol item but no volume has been selected, show the appropriate screen
+      # If this is a multivol item but no volume has been selected, show the appropriate screen.
+      # If there is a selected volume, redirect to the request page for that volume.
       if @document['multivol_b']
         @volumes = Volume.volumes(items)
         if params[:volume].blank?
@@ -121,16 +121,13 @@ module BlacklightCornellRequests
             redirect_to "/request#{request.env['PATH_INFO']}?enum=#{vol.enum}&chron=#{vol.chron}&year=#{vol.year}"
             return
           end
-        end
-      end
-
-      # If a volume is selected, drop the items that don't match that volume -- no need
-      # to waste time calculating delivery methods for them
-      # TODO: This is a horribly inefficient approach. Make it better.
-      @volumes&.each do |v|
-        if v.select_option == params[:volume]
-          items = v.items
-          break
+        else
+          selected_volume = @volumes.find { |volume| volume.select_option == params[:volume] }
+          unless selected_volume
+            render 'shared/_volume_select'
+            return
+          end
+          items = selected_volume.items
         end
       end
 
@@ -196,7 +193,6 @@ module BlacklightCornellRequests
       # BD.available? checks to see whether an item is available locally -- if it is, we can't use BD
       if BD.available?(@patron, holdings)
         @bd_id = bd_requestable_id(isbns[0])
-        Rails.logger.debug "mjc12a: got bd_id #{@bd_id}"
         options[BD] << @bd_id
       end
 
@@ -261,7 +257,6 @@ module BlacklightCornellRequests
 
       @counter = params[:counter]
       @counter = session[:search][:counter] if @counter.blank? && session[:search].present?
-      Rails.logger.debug "mjc12test8: #{fastest_method}"
       render fastest_method[:method]::TemplateName
     end
 
@@ -269,7 +264,6 @@ module BlacklightCornellRequests
     # TODO: there's probably a better way to do this!
     def update_options(item, options, patron)
       available_folio_methods = DeliveryMethod.available_folio_methods(item, patron)
-      Rails.logger.debug "mjc12test5: AFM: #{available_folio_methods}"
       options[ILL] << item if ILL.available?(item, patron)
       options[L2L] << item if L2L.enabled? && available_folio_methods.include?(:l2l)
       options[Hold].push(item) if Hold.enabled? && available_folio_methods.include?(:hold)
