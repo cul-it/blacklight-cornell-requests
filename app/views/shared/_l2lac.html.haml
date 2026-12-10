@@ -9,9 +9,9 @@
       -@items.each do |i|
         .form-check
           -if (@items.length == 1)
-            %input.form-check-input.copy-select(id="copy-#{i.id}" type="radio" name="holding_id" value="#{i.id}" data-exclude-location="#{i.excluded_locations}" checked)
+            %input.form-check-input.copy-select(id="copy-#{i.id}" type="radio" name="holding_id" value="#{i.id}" checked)
           -else
-            %input.form-check-input.copy-select(id="copy-#{i.id}" type="radio" name="holding_id" value="#{i.id}" data-exclude-location="#{i.excluded_locations}")
+            %input.form-check-input.copy-select(id="copy-#{i.id}" type="radio" name="holding_id" value="#{i.id}")
           %label.form-check-label{ :for => "copy-#{i.id}"}
             = "#{i.location['name']} #{i.enumeration} "
             - if i.copy_number

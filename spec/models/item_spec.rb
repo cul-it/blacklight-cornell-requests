@@ -31,7 +31,6 @@ RSpec.describe BlacklightCornellRequests::Item do
       expect(subject.call_number).to eq('QA123 .A1')
       expect(subject.loan_type).to eq({ 'id' => 'some-loan-type' })
       expect(subject.enum_parts).to eq({ enum: 'v.1', chron: 'Spring', year: '2020' })
-      expect(subject.excluded_locations).to eq([])
     end
 
     it 'returns nil if holding_id or item_data is nil' do

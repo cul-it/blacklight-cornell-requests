@@ -3,7 +3,7 @@ module BlacklightCornellRequests
 
   class Item
     attr_reader :id, :holding_id, :holdings_data, :location, :type, :status, :rare,
-                :copy_number, :call_number, :enum_parts, :excluded_locations, :loan_type # new FOLIO loan type and ID
+                :copy_number, :call_number, :enum_parts, :loan_type # new FOLIO loan type and ID
 
     # Basic initializer
     #
@@ -39,10 +39,6 @@ module BlacklightCornellRequests
       @loan_type = item_data['loanType']
       # The following definition of "rare" is taken from _show_metadata.html.erb in blacklight-cornell
       @rare = holdings_data.dig(holding_id, 'location', 'name')&.match?(/Rare|Kheel/)
-
-      # TODO: excluded_locations can be removed entirely, but has to be taken out of the views first
-      # @excluded_locations = RequestPolicy.excluded_locations(@circ_group, @location)
-      @excluded_locations = []
     end
 
     # Enumeration is the single-string concatenation of three fields
