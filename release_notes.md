@@ -3,11 +3,11 @@
 ## [IN PROGRESS]
 ### Changed
 - Improved the ordering of volumes in the volume selection list
-- Don't list RMC/Rare noncirculating volumes in the volume selection list (DACCESS-269)
+- Don't list RMC/Rare noncirculating volumes in the volume selection list (DACCESS-1039)
 - Added check to prevent selection of nonexistent volumes
 
 ### Fixed
-- Fix bug duplicating volumes in the volume selection list (DACCESS-269)
+- Fix bug duplicating volumes in the volume selection list (DACCESS-1039)
 
 ## [5.6] - 2026-08-28
 ### Added

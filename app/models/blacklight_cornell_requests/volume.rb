@@ -22,16 +22,13 @@ module BlacklightCornellRequests
         end
       end
 
-      volumes = return_volumes.values.sort_by do |volume|
+      return_volumes.values.sort_by do |volume|
         [
           natural_sort_key(volume.enum),
           chron_sort_key(volume.chron, volume.year),
           year_sort_key(volume.year)
         ]
       end
-
-      Rails.logger.debug "mjc12test5: returning volumes #{volumes}"
-      volumes
     end
 
     def self.natural_sort_key(value)
