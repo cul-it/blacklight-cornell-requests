@@ -20,11 +20,6 @@ requests =
       requests.submitForm()
       return false
 
-    # Listener for purchase requests
-    $('#purch-request-submit').click ->
-      requests.submitPurchaseForm()
-      return false
-
     # Listener for volume selection
     $('#volume-selection').change ->
       $('#request-loading-spinner').removeClass('d-none')
@@ -68,34 +63,6 @@ requests =
         $('#request-loading-spinner').addClass('d-none')
         requests.scrollToTop()
         $('.flash_messages').replaceWith(data)
-
-  # Submit purchase form via AJAX
-  # -- nac26 2013-04-10: I see no reason why we need both of these submit functions
-  # -- will consult with Matt before refactoring
-  submitPurchaseForm: () ->
-    hu = $('#req').attr('action')
-    $.ajax
-      type: 'POST',
-      data:
-        'name':         $('#reqname').val(),
-        'email':        $('#reqemail').val(),
-        'status':       $('#reqstatus').val(),
-        'title':        $('#reqtitle').val(),
-        'author':       $('#reqauthor').val(),
-        'series':       $('#reqseries').val(),
-        'publication':  $('#reqpublication').val(),
-        'identifier':   $('#reqidentifier').val(),
-        'comments':     $('#reqcomments').val(),
-        'notify':       $('#reqnotify').val(),
-
-        "request_action": $("#request_action").val()
-      url: hu,
-      dataType: 'json',
-      success: (data) ->
-        st = data.status
-        desc = (st == 'success') ? 'succeeded' : 'failed'
-        act_desc = ($("#request_action").val() == 'callslip') ? 'delivery' : $("#request_action").val()
-        $('#result').html("Your request for " + act_desc + " has " + desc)
 
   redirectVolume: (selectedVolume, requestPath) ->
     $.ajax
