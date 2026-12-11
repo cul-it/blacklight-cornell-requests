@@ -4,7 +4,6 @@ module BlacklightCornellRequests
   # of the actual delivery method definitions.
   DELIVERY_METHODS = %W(
     L2L
-    BD
     ILL 
     Hold
     Recall
