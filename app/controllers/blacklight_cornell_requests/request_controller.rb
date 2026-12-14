@@ -3,7 +3,6 @@ require_dependency 'blacklight_cornell_requests/application_controller'
 require 'date'
 require 'json'
 require 'repost'
-require 'reshare'
 require 'rest-client'
 require 'string' # ISBN extension to String class
 require 'securerandom'
@@ -22,9 +21,6 @@ module BlacklightCornellRequests
     # Blacklight::Catalog is needed for "fetch", replaces "include SolrHelper".
     # As of B7, it now supplies search_service, and fetch is called as search_service.fetch
     include Blacklight::Catalog
-    # Interface to Project ReShare
-    include Reshare
-    # include Cornell::LDAP
 
     # DACCESS-763 the search_fields are configured in blacklight-cornell CatalogController
     # use that configuration so that search fields drop down can be populated
@@ -181,31 +177,14 @@ module BlacklightCornellRequests
         options = update_options(i, options, @patron)
       end
 
-      # items_json = JSON.parse(@document['items_json']).values[0]
-      # NOTE: [*<variable>] gives us an array if we don't already have one,
-      # which we need for the map.
-      isbns = ([*work_metadata.isbn].map! { |i| i.clean_isbn })
-      # However, ReShare doesn't appear to support searching by multiple ISBNs,
-      # so we'll take the first one for now.
-      # TODO: is this a safe approach? Will we get false negatives by not checking
-      # all the ISBNs?
-
-      # BD.available? checks to see whether an item is available locally -- if it is, we can't use BD
-      if BD.available?(@patron, holdings)
-        @bd_id = bd_requestable_id(isbns[0])
-        options[BD] << @bd_id
-      end
-
-      # Rails.logger.debug "mjc12test: options hash - #{options}"
       # At this point, options is a hash with keys being available delivery methods
       # and values being arrays of items deliverable using the keyed method
 
       sorted_methods = DeliveryMethod.sorted_methods(options)
       fastest_method = sorted_methods[:fastest]
       @alternate_methods = sorted_methods[:alternate]
+
       # Add PDA if appropriate
-      # pda_data = PDA.pda_data(@document)
-      # if pda_data.present?
       if PDA.available?(@document)
         @alternate_methods = []
         fastest_method = { method: PDA }
@@ -240,21 +219,11 @@ module BlacklightCornellRequests
       @ill_link = work_metadata.ill_link
       @scanit_link = work_metadata.scanit_link
       @netid = user
-
       @name = @patron.display_name()
-
       @volume = params[:volume]
       session[:volume] = @volume
       @fod_data = get_fod_data user
       @items = fastest_method[:items]
-
-      @iis = ActiveSupport::HashWithIndifferentAccess.new
-      if !@document[:url_pda_display].blank? && !@document[:url_pda_display][0].blank?
-        pda_url = @document[:url_pda_display][0]
-        pda_url, note = pda_url.split('|')
-        @iis = { pda: { itemid: 'pda', url: pda_url, note: note } }
-      end
-
       @counter = params[:counter]
       @counter = session[:search][:counter] if @counter.blank? && session[:search].present?
       render fastest_method[:method]::TemplateName
@@ -303,10 +272,6 @@ module BlacklightCornellRequests
 
     def recall
       magic_request 'recall'
-    end
-
-    def bd
-      magic_request 'bd'
     end
 
     def ill
@@ -427,24 +392,6 @@ module BlacklightCornellRequests
 
       flash[:error] = errors.join('<br/>').html_safe if errors
       render partial: '/shared/flash_msg', layout: false
-    end
-
-    def make_bd_request
-      if params[:library_id].blank?
-        flash[:error] = 'Please select a library pickup location.'
-        render :partial => '/shared/flash_msg', :layout => false
-      else
-        status = nil
-        result = request_from_reshare(patron: user, item: params[:bd_id], pickup_location: params[:library_id], note: params[:reqcomments])
-        if result == :error
-          status = 'failure'
-          status_msg = 'There was an error when submitting this request to BorrowDirect. Your request could not be completed.'
-        else
-          status = 'success'
-          status_msg = I18n.t('requests.success') + " The BorrowDirect request number is #{result}."
-        end
-        render :partial => 'bd_notification', :layout => false, locals: { :message => status_msg, :status => status }
-      end
     end
 
     # Submit a PDA (Patron-Driven Acquisition) request to the Temporal workflow that does the

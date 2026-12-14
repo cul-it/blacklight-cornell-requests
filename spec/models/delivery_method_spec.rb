@@ -59,9 +59,8 @@ module BlacklightCornellRequests
 
     describe '.enabled_methods' do
       before do
-        stub_const('BlacklightCornellRequests::DELIVERY_METHODS', %w[L2L BD ILL])
+        stub_const('BlacklightCornellRequests::DELIVERY_METHODS', %w[L2L ILL])
         allow(BlacklightCornellRequests::L2L).to receive(:enabled?).and_return(true)
-        allow(BlacklightCornellRequests::BD).to receive(:enabled?).and_return(false)
         allow(BlacklightCornellRequests::ILL).to receive(:enabled?).and_return(true)
       end
 

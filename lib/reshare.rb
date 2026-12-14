@@ -8,6 +8,11 @@
 # UI side of things; instead, all requests that match our defined criteria for fulfillment via BD *or* ILL
 # will be routed into a single form -- basically the old ILL form. Whether the request gets resolved through BD
 # or ILL will be up to ReShare (and our staff) to decide.
+# 
+# UPDATE: After 3 years, we still aren't using direct-to-BorrowDirect/ReShare requests. I'm removing all the related
+# code and references to BorrowDirect in the rest of the code. ReShare stuff can probably be removed too, but I'll leave
+# this module alone for now, on the off chance that it might be useful for something someday.
+# (We'll see how long it survives....)
 module Reshare
   require 'rest-client'
 

@@ -9,6 +9,11 @@
 ### Fixed
 - Fix bug duplicating volumes in the volume selection list (DACCESS-1039)
 
+### Removed
+- Obsolete code for pickup location suppression during COVID
+- Obsolete code for old item selection (@iis)
+- Obsolete code relating to the old Borrow Direct form (before it was combined with ILLiad requests)
+
 ## [5.6] - 2026-08-28
 ### Added
 - ENV key to selectively disable Special Delivery options from appearing in the pickup locations list (DACCESS-976)

@@ -41,23 +41,23 @@ module BlacklightCornellRequests
       it 'filters out faculty office delivery and formats the rest' do
         params = {
           'programs' => [
-            { 'location_id' => 224, 'name' => 'Faculty Office', 'bd_loc_code' => 'X' },
-            { 'location_id' => 250, 'name' => 'NYC-CFEM', 'bd_loc_code' => 'A' },
+            { 'location_id' => 224, 'name' => 'Faculty Office' },
+            { 'location_id' => 250, 'name' => 'NYC-CFEM' },
             { 'location_id' => 300, 'name' => 'Other Program' }
           ]
         }
         result = helper.parsed_special_delivery(params)
         expect(result).to eq([
-          { label: 'Special Program Delivery: NYC-CFEM', value: 250, bd_value: 'A' },
-          { label: 'Special Program Delivery: Other Program', value: 300, bd_value: '' }
+          { label: 'Special Program Delivery: NYC-CFEM', value: 250 },
+          { label: 'Special Program Delivery: Other Program', value: 300 }
         ])
       end
 
       it 'sorts programs by name' do
         params = {
           'programs' => [
-            { 'location_id' => 250, 'name' => 'Zebra', 'bd_loc_code' => 'A' },
-            { 'location_id' => 300, 'name' => 'Apple', 'bd_loc_code' => 'B' }
+            { 'location_id' => 250, 'name' => 'Zebra' },
+            { 'location_id' => 300, 'name' => 'Apple' }
           ]
         }
         result = helper.parsed_special_delivery(params)
@@ -67,21 +67,11 @@ module BlacklightCornellRequests
         ])
       end
 
-      it 'sets bd_value to empty string if bd_loc_code is missing' do
-        params = {
-          'programs' => [
-            { 'location_id' => 400, 'name' => 'NoCode' }
-          ]
-        }
-        result = helper.parsed_special_delivery(params)
-        expect(result.first[:bd_value]).to eq('')
-      end
-
       it 'filters out additional programs listed in DISABLE_SPECIAL_PROGRAMS' do
         ENV['DISABLE_SPECIAL_PROGRAMS'] = '250, 400'
         params = {
           'programs' => [
-            { 'location_id' => 250, 'name' => 'NYC-CFEM', 'bd_loc_code' => 'A' },
+            { 'location_id' => 250, 'name' => 'NYC-CFEM' },
             { 'location_id' => 300, 'name' => 'Other Program' },
             { 'location_id' => 400, 'name' => 'NoCode' }
           ]
@@ -111,7 +101,7 @@ module BlacklightCornellRequests
 
       it 'ignores DISABLE_SPECIAL_PROGRAMS when unset' do
         ENV.delete('DISABLE_SPECIAL_PROGRAMS')
-        params = { 'programs' => [{ 'location_id' => 250, 'name' => 'NYC-CFEM', 'bd_loc_code' => 'A' }] }
+        params = { 'programs' => [{ 'location_id' => 250, 'name' => 'NYC-CFEM' }] }
         expect(helper.parsed_special_delivery(params).map { |r| r[:value] }).to eq([250])
       end
     end
@@ -144,8 +134,8 @@ module BlacklightCornellRequests
       it 'returns filtered and formatted pickup locations' do
         result = helper.pickup_locations
         expect(result).to include(
-          { name: 'Africana', id: '7c5abc9f-f3d7-4856-b8d7-6712462ca007', bd_code: 'F' },
-          { name: 'Catherwood ILR', id: 'ab1fce49-e832-41a4-8afc-7179a62332e2', bd_code: 'I' }
+          { name: 'Africana', id: '7c5abc9f-f3d7-4856-b8d7-6712462ca007' },
+          { name: 'Catherwood ILR', id: 'ab1fce49-e832-41a4-8afc-7179a62332e2' }
         )
         # Should not include Staff Use Only, Special Program Delivery, or pickupLocation == false
         expect(result.any? { |r| r[:name] == 'Staff Use Only' }).to be_falsey
