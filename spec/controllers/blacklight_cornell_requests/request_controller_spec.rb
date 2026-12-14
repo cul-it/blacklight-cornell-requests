@@ -201,6 +201,12 @@ module BlacklightCornellRequests
         expect(response).to render_template('shared/_flash_msg')
       end
 
+      it 'returns validation messages in a JSON response when requested' do
+        post :make_purchase_request, params: { bibid: '123', name: '', email: '', reqstatus: '', reqtitle: '' }, format: :json
+
+        expect(response.parsed_body).to include('success' => false, 'html' => a_kind_of(String))
+      end
+
       it 'sets flash[:error] for invalid email format' do
         post :make_purchase_request, params: { bibid: '123', name: 'Test', email: 'bademail', reqstatus: 'Faculty', reqtitle: 'Book Title' }
         expect(flash[:error]).to include('Invalid email')
@@ -214,6 +220,9 @@ module BlacklightCornellRequests
         post :make_purchase_request, params: { bibid: '123', name: 'Test', email: 'test@cornell.edu', reqstatus: 'Faculty', reqtitle: 'Book Title' }
         expect(flash[:success]).to eq('Success!')
         expect(response).to render_template('shared/_flash_msg')
+
+        get :set_volume, params: { volume: '|v.2|||' }, format: :js, xhr: true
+        expect(flash[:success]).to be_nil
       end
     end
 
@@ -244,6 +253,20 @@ module BlacklightCornellRequests
         expect(response).to render_template(/flash_msg/)
       end
 
+      it 'reports success and failure explicitly to the JSON client' do
+        expect(RestClient).to receive(:post).and_return(double)
+        post :make_pda_request, params: valid_params, format: :json
+        expect(response.parsed_body).to include('success' => true, 'html' => a_kind_of(String))
+
+        allow(RestClient).to receive(:post).and_raise(RestClient::Exception)
+        post :make_pda_request, params: valid_params, format: :json
+        expect(response.parsed_body).to include('success' => false, 'html' => a_kind_of(String))
+
+        get :set_volume, params: { volume: '|v.2|||' }, format: :js, xhr: true
+        expect(flash[:error]).to be_nil
+        expect(flash[:success]).to be_nil
+      end
+
       it 'sets flash[:error] if netid or bibid is missing' do
         post :make_pda_request, params: { netid: '', bibid: '' }
         expect(flash[:error]).to include('Failure!')
@@ -252,6 +275,61 @@ module BlacklightCornellRequests
     end
 
     describe '#make_folio_request' do
+      context 'with rendered JSON responses' do
+        render_views
+
+        it 'includes the rendered validation error in the response' do
+          post :make_folio_request, params: { bibid: 'someid', holding_id: '', library_id: 'lib' }, format: :json
+
+          expect(response.parsed_body['success']).to eq(false)
+          expect(response.parsed_body['html']).to include(I18n.t('requests.errors.holding_id.blank'))
+          expect(response.parsed_body['html']).to include('flash_messages')
+        end
+
+        it 'does not carry a displayed pickup error into a subsequent volume selection' do
+          post :make_folio_request, params: { bibid: 'someid', holding_id: 'item-id', library_id: '' }, format: :json
+          expect(response.parsed_body['html']).to include(I18n.t('requests.errors.library_id.blank'))
+
+          get :set_volume, params: { volume: '|v.2|||' }, format: :js, xhr: true
+
+          expect(session[:volume]).to eq('|v.2|||')
+          expect(flash[:error]).to be_nil
+        end
+
+        it 'does not carry a displayed HTML pickup error into a subsequent volume selection' do
+          post :make_folio_request, params: { bibid: 'someid', holding_id: 'item-id', library_id: '' }
+          expect(response.body).to include(I18n.t('requests.errors.library_id.blank'))
+
+          get :set_volume, params: { volume: '|v.2|||' }, format: :js, xhr: true
+
+          expect(flash[:error]).to be_nil
+        end
+      end
+
+      it 'returns a redirect URL for successful JSON requests' do
+        allow(CUL::FOLIO::Edge).to receive(:authenticate).and_return(token: 'token')
+        allow(CUL::FOLIO::Edge).to receive(:request_item).and_return({})
+        allow(Patron).to receive(:new).and_return(double(record: { 'id' => 'patron-id' }))
+        allow(Rails.application.routes.url_helpers).to receive(:solr_document_path)
+          .with('someid', flash: 'success').and_return('/catalog/someid?flash=success')
+
+        post :make_folio_request, params: {
+          bibid: 'someid', holding_id: 'item-id', library_id: 'lib',
+          items_json: { 'holding-id' => [{ id: 'item-id' }] }.to_json
+        }, format: :json
+
+        expect(response.parsed_body).to include(
+          'success' => true,
+          'redirect_url' => '/catalog/someid?flash=success'
+        )
+      end
+
+      it 'returns FOLIO validation messages to the JSON client' do
+        post :make_folio_request, params: { bibid: 'someid', holding_id: '', library_id: 'lib' }, format: :json
+
+        expect(response.parsed_body).to include('success' => false, 'html' => a_kind_of(String))
+      end
+
       it 'renders flash error if holding_id is blank' do
         post :make_folio_request, params: { bibid: 'someid', holding_id: '', library_id: 'lib' }
         expect(flash[:error]).to include(I18n.t('requests.errors.holding_id.blank'))
@@ -266,6 +344,13 @@ module BlacklightCornellRequests
     end
 
     describe '#set_volume' do
+      it 'accepts the JavaScript client GET and stores the exact selected value' do
+        get :set_volume, params: { volume: '|v. 1|A&B|2020|' }, format: :js, xhr: true
+
+        expect(session[:volume]).to eq('|v. 1|A&B|2020|')
+        expect(response).to have_http_status(:ok)
+      end
+
       it 'sets session[:volume] and session[:setvol] and renders JS with no body' do
         post :set_volume, params: { volume: '|v.1|Spring|2020|' }, format: :js
         expect(session[:volume]).to eq('|v.1|Spring|2020|')
