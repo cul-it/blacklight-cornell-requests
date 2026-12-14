@@ -23,7 +23,7 @@ const requests = {
     document.querySelectorAll('#pickup-locations, .copy-select').forEach((element) => {
       element.addEventListener('change', () => {
         if (this.submitting || this.completed) return
-        document.querySelectorAll('.flash_messages').forEach((flash) => flash.replaceChildren())
+        this.clearFlash()
         if (submitButton) submitButton.disabled = false
       })
     })
