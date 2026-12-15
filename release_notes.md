@@ -5,9 +5,11 @@
 - Improved the ordering of volumes in the volume selection list
 - Don't list RMC/Rare noncirculating volumes in the volume selection list (DACCESS-1039)
 - Added check to prevent selection of nonexistent volumes
+- Replaced the request form CoffeeScript with native JavaScript (DACCESS-997)
 
 ### Fixed
 - Fix bug duplicating volumes in the volume selection list (DACCESS-1039)
+- Prevent request response messages from reappearing after navigating to another volume
 
 ### Removed
 - Obsolete code for pickup location suppression during COVID

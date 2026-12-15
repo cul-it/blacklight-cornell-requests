@@ -313,7 +313,7 @@ module BlacklightCornellRequests
       errors << I18n.t('requests.errors.holding_id.blank') if params[:holding_id].blank?
       errors << I18n.t('requests.errors.library_id.blank') if params[:library_id].blank?
 
-      flash[:error] = errors.join('<br/>').html_safe if errors
+      flash.now[:error] = errors.join('<br/>').html_safe if errors
 
       if errors.blank?
         # To submit a FOLIO request, we need:
@@ -359,17 +359,22 @@ module BlacklightCornellRequests
         if response[:error].nil?
           # NOTE: the :flash=>'success' in this case is not setting the actual flash message,
           # but instead specifying a URL parameter that acts as a flag in Blacklight's show.html.erb view.
-          flash[:error] = nil # Without this, a blank 'error' flash appears beneath the success message in B7 ... for some reason
-          render js: "$('#main-flashes').hide(); window.location = '#{Rails.application.routes.url_helpers.solr_document_path(params[:bibid], :flash=>'success')}'"
+          flash.now[:error] = nil # Without this, a blank 'error' flash appears beneath the success message in B7 ... for some reason
+          success_path = Rails.application.routes.url_helpers.solr_document_path(params[:bibid], :flash=>'success')
+          if request.format.json?
+            render json: { success: true, redirect_url: success_path }
+          else
+            render js: "$('#main-flashes').hide(); window.location = '#{success_path}'"
+          end
           return
         else
           error = JSON.parse(response[:error])
           Rails.logger.info "Request: response failed: #{error}"
-          flash[:error] = "Error: the request could not be completed (#{error['errors'][0]['message']})"
+          flash.now[:error] = "Error: the request could not be completed (#{error['errors'][0]['message']})"
         end
       end
 
-      render partial: '/shared/flash_msg', layout: false
+      render_request_flash(success: false)
     end
 
     def make_purchase_request
@@ -384,14 +389,14 @@ module BlacklightCornellRequests
           # Email the form contents to the purchase request staff
           RequestMailer.email_request(user, params)
           # TODO: check for mail errors, don't assume that things are working!
-          flash[:success] = I18n.t('requests.success')
+          flash.now[:success] = I18n.t('requests.success')
         else
           errors << I18n.t('requests.errors.email.invalid')
         end
       end
 
-      flash[:error] = errors.join('<br/>').html_safe if errors
-      render partial: '/shared/flash_msg', layout: false
+      flash.now[:error] = errors.join('<br/>').html_safe if errors
+      render_request_flash(success: flash[:success].present? && errors.empty?)
     end
 
     # Submit a PDA (Patron-Driven Acquisition) request to the Temporal workflow that does the
@@ -400,6 +405,7 @@ module BlacklightCornellRequests
     #
     # This is based on code supplied by Brandon Kowalski
     def make_pda_request
+      success = false
       if params[:netid].present? && params[:bibid].present?
         url = ENV['TEMPORAL_API_URL']
         headers = {
@@ -420,23 +426,24 @@ module BlacklightCornellRequests
 
         begin
           response = RestClient.post(url, body, headers)
-          flash[:success] = I18n.t('requests.success')
+          flash.now[:success] = I18n.t('requests.success')
+          success = true
         rescue StandardError => e
           Rails.logger.error "Requests: PDA request failed (#{e})"
           error_msg = I18n.t('requests.failure')
           error_msg += ' (The requestor could not be identified.)' if params[:netid].nil?
-          flash[:error] = error_msg
+          flash.now[:error] = error_msg
         end
       else
         error_msg = I18n.t('requests.failure')
         error_msg += ' (The requestor could not be identified.)' if params[:netid].nil?
-        flash[:error] = error_msg
+        flash.now[:error] = error_msg
       end
 
-      render :partial => '/shared/flash_msg', :layout => false
+      render_request_flash(success: success)
     end
 
-    # AJAX responder used with requests.js.coffee to set the volume
+    # AJAX responder used to set the volume
     # when the user selects one in the volume drop-down list
     def set_volume
       session[:volume] = params[:volume]
@@ -479,6 +486,17 @@ module BlacklightCornellRequests
       netid = netid.sub('@cornell.edu', '') unless netid.nil?
 
       netid
+    end
+
+    private
+
+    def render_request_flash(success:)
+      if request.format.json?
+        html = render_to_string(partial: '/shared/flash_msg', formats: [:html], layout: false)
+        render json: { success: success, html: html }
+      else
+        render partial: '/shared/flash_msg', layout: false
+      end
     end
   end
 end
