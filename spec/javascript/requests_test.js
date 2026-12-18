@@ -25,8 +25,9 @@ function element() {
   }
 }
 
-function setup({ form, button, select, spinner, fetch, token = 'csrf-token' } = {}) {
+function setup({ form, button, select, spinner, fetch, token = 'csrf-token', flashMessage = '' } = {}) {
   const flash = element()
+  flash.textContent = flashMessage
   const documentHandlers = {}
   const redirects = []
   const messages = []
@@ -37,7 +38,7 @@ function setup({ form, button, select, spinner, fetch, token = 'csrf-token' } = 
       return {
         '#req': form,
         '#request-submit': button,
-        '#volume-selection': select,
+        '#volume-selection[data-request-path]': select,
         '.flash_messages': flash,
         'meta[name="csrf-token"]': token ? { content: token } : null
       }[selector] || null
@@ -50,7 +51,11 @@ function setup({ form, button, select, spinner, fetch, token = 'csrf-token' } = 
   }
   if (form) {
     form.action = '/request/folio/123'
-    form.querySelector = (selector) => selector === '#request-loading-spinner' ? spinner : null
+    form.querySelector = (selector) => ({
+      '#request-submit': button,
+      '#request-loading-spinner': spinner
+    }[selector] || null)
+    form.querySelectorAll = (selector) => selector === '#pickup-locations, .copy-select' ? [pickup] : []
   }
   if (select) {
     select.parentElement = { querySelector: () => spinner }
@@ -72,8 +77,20 @@ function setup({ form, button, select, spinner, fetch, token = 'csrf-token' } = 
 
 const flush = () => new Promise((resolve) => setImmediate(resolve))
 
-test('initializes on pages without a form or volume selector', () => {
-  assert.doesNotThrow(() => setup())
+test('leaves catalog flashes and unrelated controls untouched', () => {
+  const message = 'Search limit exceeded. To view additional results, modify your search using the available filters.'
+  const { flash, pickup } = setup({ flashMessage: message })
+  assert.equal(flash.textContent, message)
+  assert.equal(pickup.handlers.change, undefined)
+})
+
+test('preserves server flashes on request forms until a form selection changes', () => {
+  const form = element()
+  const button = element()
+  const { flash, pickup } = setup({ form, button, flashMessage: 'Request notice' })
+  assert.equal(flash.textContent, 'Request notice')
+  pickup.handlers.change()
+  assert.equal(flash.textContent, '')
 })
 
 test('submits once with a CSRF token and permits retry after validation errors', async () => {
@@ -164,14 +181,15 @@ test('saves the selected volume before navigating', async () => {
   const spinner = element()
   select.value = '|v. 1|A&B|2020|'
   let savedUrl
-  const { redirects } = setup({
-    select, spinner,
+  const { flash, redirects } = setup({
+    select, spinner, flashMessage: 'Volume notice',
     fetch: async (url, options) => {
       savedUrl = url
       assert.equal(options.headers.Accept, 'text/javascript')
       return { ok: true }
     }
   })
+  assert.equal(flash.textContent, 'Volume notice')
   await select.handlers.change()
   await flush()
   assert.equal(new URLSearchParams(savedUrl.split('?')[1]).get('volume'), select.value)
