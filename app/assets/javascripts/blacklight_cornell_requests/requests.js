@@ -3,14 +3,15 @@ const requests = {
   completed: false,
 
   onLoad() {
-    this.bindEventListeners()
-    this.clearFlash()
+    const form = document.querySelector('#req')
+    const volumeSelect = document.querySelector('#volume-selection[data-request-path]')
+    if (!form && !volumeSelect) return
+
+    this.bindEventListeners(form, volumeSelect)
   },
 
-  bindEventListeners() {
-    const form = document.querySelector('#req')
-    const submitButton = document.querySelector('#request-submit')
-    const volumeSelect = document.querySelector('#volume-selection')
+  bindEventListeners(form, volumeSelect) {
+    const submitButton = form?.querySelector('#request-submit')
 
     // Handle form submission
     form?.addEventListener('submit', (event) => {
@@ -20,7 +21,7 @@ const requests = {
     })
 
     // Handle pickup location or copy selection changes (enable the submit button if not submitting or completed)
-    document.querySelectorAll('#pickup-locations, .copy-select').forEach((element) => {
+    form?.querySelectorAll('#pickup-locations, .copy-select').forEach((element) => {
       element.addEventListener('change', () => {
         if (this.submitting || this.completed) return
         this.clearFlash()
