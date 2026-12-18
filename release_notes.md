@@ -1,6 +1,6 @@
 # Release Notes - blacklight-cornell-requests
 
-## [IN PROGRESS]
+## [5.6.1] - 2026-12-18
 ### Changed
 - Improved the ordering of volumes in the volume selection list
 - Don't list RMC/Rare noncirculating volumes in the volume selection list (DACCESS-1039)
@@ -10,6 +10,7 @@
 ### Fixed
 - Fix bug duplicating volumes in the volume selection list (DACCESS-1039)
 - Prevent request response messages from reappearing after navigating to another volume
+- Fix broken method call to `the_vernaculator` (DACCESS-1107)
 
 ### Removed
 - Obsolete code for pickup location suppression during COVID
