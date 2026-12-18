@@ -3,7 +3,6 @@ require_dependency 'blacklight_cornell_requests/application_controller'
 require 'date'
 require 'json'
 require 'repost'
-require 'reshare'
 require 'rest-client'
 require 'string' # ISBN extension to String class
 require 'securerandom'
@@ -22,9 +21,6 @@ module BlacklightCornellRequests
     # Blacklight::Catalog is needed for "fetch", replaces "include SolrHelper".
     # As of B7, it now supplies search_service, and fetch is called as search_service.fetch
     include Blacklight::Catalog
-    # Interface to Project ReShare
-    include Reshare
-    # include Cornell::LDAP
 
     # DACCESS-763 the search_fields are configured in blacklight-cornell CatalogController
     # use that configuration so that search fields drop down can be populated
@@ -86,7 +82,6 @@ module BlacklightCornellRequests
           end
         end
       end
-
       @ti = work_metadata.title
       @ill_link = work_metadata.ill_link
       # When we're entering the request system from a /catalog path, then we're starting
@@ -109,7 +104,8 @@ module BlacklightCornellRequests
         params[:volume] = "|#{params[:enum]}|#{params[:chron]}|#{params[:year]}|"
       end
 
-      # If this is a multivol item but no volume has been selected, show the appropriate screen
+      # If this is a multivol item but no volume has been selected, show the appropriate screen.
+      # If there is a selected volume, redirect to the request page for that volume.
       if @document['multivol_b']
         @volumes = Volume.volumes(items)
         if params[:volume].blank?
@@ -121,16 +117,13 @@ module BlacklightCornellRequests
             redirect_to "/request#{request.env['PATH_INFO']}?enum=#{vol.enum}&chron=#{vol.chron}&year=#{vol.year}"
             return
           end
-        end
-      end
-
-      # If a volume is selected, drop the items that don't match that volume -- no need
-      # to waste time calculating delivery methods for them
-      # TODO: This is a horribly inefficient approach. Make it better.
-      @volumes&.each do |v|
-        if v.select_option == params[:volume]
-          items = v.items
-          break
+        else
+          selected_volume = @volumes.find { |volume| volume.select_option == params[:volume] }
+          unless selected_volume
+            render 'shared/_volume_select'
+            return
+          end
+          items = selected_volume.items
         end
       end
 
@@ -184,32 +177,14 @@ module BlacklightCornellRequests
         options = update_options(i, options, @patron)
       end
 
-      # items_json = JSON.parse(@document['items_json']).values[0]
-      # NOTE: [*<variable>] gives us an array if we don't already have one,
-      # which we need for the map.
-      isbns = ([*work_metadata.isbn].map! { |i| i.clean_isbn })
-      # However, ReShare doesn't appear to support searching by multiple ISBNs,
-      # so we'll take the first one for now.
-      # TODO: is this a safe approach? Will we get false negatives by not checking
-      # all the ISBNs?
-
-      # BD.available? checks to see whether an item is available locally -- if it is, we can't use BD
-      if BD.available?(@patron, holdings)
-        @bd_id = bd_requestable_id(isbns[0])
-        Rails.logger.debug "mjc12a: got bd_id #{@bd_id}"
-        options[BD] << @bd_id
-      end
-
-      # Rails.logger.debug "mjc12test: options hash - #{options}"
       # At this point, options is a hash with keys being available delivery methods
       # and values being arrays of items deliverable using the keyed method
 
       sorted_methods = DeliveryMethod.sorted_methods(options)
       fastest_method = sorted_methods[:fastest]
       @alternate_methods = sorted_methods[:alternate]
+
       # Add PDA if appropriate
-      # pda_data = PDA.pda_data(@document)
-      # if pda_data.present?
       if PDA.available?(@document)
         @alternate_methods = []
         fastest_method = { method: PDA }
@@ -244,24 +219,13 @@ module BlacklightCornellRequests
       @ill_link = work_metadata.ill_link
       @scanit_link = work_metadata.scanit_link
       @netid = user
-
       @name = @patron.display_name()
-
       @volume = params[:volume]
       session[:volume] = @volume
       @fod_data = get_fod_data user
       @items = fastest_method[:items]
-
-      @iis = ActiveSupport::HashWithIndifferentAccess.new
-      if !@document[:url_pda_display].blank? && !@document[:url_pda_display][0].blank?
-        pda_url = @document[:url_pda_display][0]
-        pda_url, note = pda_url.split('|')
-        @iis = { pda: { itemid: 'pda', url: pda_url, note: note } }
-      end
-
       @counter = params[:counter]
       @counter = session[:search][:counter] if @counter.blank? && session[:search].present?
-      Rails.logger.debug "mjc12test8: #{fastest_method}"
       render fastest_method[:method]::TemplateName
     end
 
@@ -269,7 +233,6 @@ module BlacklightCornellRequests
     # TODO: there's probably a better way to do this!
     def update_options(item, options, patron)
       available_folio_methods = DeliveryMethod.available_folio_methods(item, patron)
-      Rails.logger.debug "mjc12test5: AFM: #{available_folio_methods}"
       options[ILL] << item if ILL.available?(item, patron)
       options[L2L] << item if L2L.enabled? && available_folio_methods.include?(:l2l)
       options[Hold].push(item) if Hold.enabled? && available_folio_methods.include?(:hold)
@@ -311,10 +274,6 @@ module BlacklightCornellRequests
       magic_request 'recall'
     end
 
-    def bd
-      magic_request 'bd'
-    end
-
     def ill
       magic_request 'ill'
     end
@@ -354,7 +313,7 @@ module BlacklightCornellRequests
       errors << I18n.t('requests.errors.holding_id.blank') if params[:holding_id].blank?
       errors << I18n.t('requests.errors.library_id.blank') if params[:library_id].blank?
 
-      flash[:error] = errors.join('<br/>').html_safe if errors
+      flash.now[:error] = errors.join('<br/>').html_safe if errors
 
       if errors.blank?
         # To submit a FOLIO request, we need:
@@ -400,17 +359,22 @@ module BlacklightCornellRequests
         if response[:error].nil?
           # NOTE: the :flash=>'success' in this case is not setting the actual flash message,
           # but instead specifying a URL parameter that acts as a flag in Blacklight's show.html.erb view.
-          flash[:error] = nil # Without this, a blank 'error' flash appears beneath the success message in B7 ... for some reason
-          render js: "$('#main-flashes').hide(); window.location = '#{Rails.application.routes.url_helpers.solr_document_path(params[:bibid], :flash=>'success')}'"
+          flash.now[:error] = nil # Without this, a blank 'error' flash appears beneath the success message in B7 ... for some reason
+          success_path = Rails.application.routes.url_helpers.solr_document_path(params[:bibid], :flash=>'success')
+          if request.format.json?
+            render json: { success: true, redirect_url: success_path }
+          else
+            render js: "$('#main-flashes').hide(); window.location = '#{success_path}'"
+          end
           return
         else
           error = JSON.parse(response[:error])
           Rails.logger.info "Request: response failed: #{error}"
-          flash[:error] = "Error: the request could not be completed (#{error['errors'][0]['message']})"
+          flash.now[:error] = "Error: the request could not be completed (#{error['errors'][0]['message']})"
         end
       end
 
-      render partial: '/shared/flash_msg', layout: false
+      render_request_flash(success: false)
     end
 
     def make_purchase_request
@@ -425,32 +389,14 @@ module BlacklightCornellRequests
           # Email the form contents to the purchase request staff
           RequestMailer.email_request(user, params)
           # TODO: check for mail errors, don't assume that things are working!
-          flash[:success] = I18n.t('requests.success')
+          flash.now[:success] = I18n.t('requests.success')
         else
           errors << I18n.t('requests.errors.email.invalid')
         end
       end
 
-      flash[:error] = errors.join('<br/>').html_safe if errors
-      render partial: '/shared/flash_msg', layout: false
-    end
-
-    def make_bd_request
-      if params[:library_id].blank?
-        flash[:error] = 'Please select a library pickup location.'
-        render :partial => '/shared/flash_msg', :layout => false
-      else
-        status = nil
-        result = request_from_reshare(patron: user, item: params[:bd_id], pickup_location: params[:library_id], note: params[:reqcomments])
-        if result == :error
-          status = 'failure'
-          status_msg = 'There was an error when submitting this request to BorrowDirect. Your request could not be completed.'
-        else
-          status = 'success'
-          status_msg = I18n.t('requests.success') + " The BorrowDirect request number is #{result}."
-        end
-        render :partial => 'bd_notification', :layout => false, locals: { :message => status_msg, :status => status }
-      end
+      flash.now[:error] = errors.join('<br/>').html_safe if errors
+      render_request_flash(success: flash[:success].present? && errors.empty?)
     end
 
     # Submit a PDA (Patron-Driven Acquisition) request to the Temporal workflow that does the
@@ -459,6 +405,7 @@ module BlacklightCornellRequests
     #
     # This is based on code supplied by Brandon Kowalski
     def make_pda_request
+      success = false
       if params[:netid].present? && params[:bibid].present?
         url = ENV['TEMPORAL_API_URL']
         headers = {
@@ -479,23 +426,24 @@ module BlacklightCornellRequests
 
         begin
           response = RestClient.post(url, body, headers)
-          flash[:success] = I18n.t('requests.success')
+          flash.now[:success] = I18n.t('requests.success')
+          success = true
         rescue StandardError => e
           Rails.logger.error "Requests: PDA request failed (#{e})"
           error_msg = I18n.t('requests.failure')
           error_msg += ' (The requestor could not be identified.)' if params[:netid].nil?
-          flash[:error] = error_msg
+          flash.now[:error] = error_msg
         end
       else
         error_msg = I18n.t('requests.failure')
         error_msg += ' (The requestor could not be identified.)' if params[:netid].nil?
-        flash[:error] = error_msg
+        flash.now[:error] = error_msg
       end
 
-      render :partial => '/shared/flash_msg', :layout => false
+      render_request_flash(success: success)
     end
 
-    # AJAX responder used with requests.js.coffee to set the volume
+    # AJAX responder used to set the volume
     # when the user selects one in the volume drop-down list
     def set_volume
       session[:volume] = params[:volume]
@@ -538,6 +486,17 @@ module BlacklightCornellRequests
       netid = netid.sub('@cornell.edu', '') unless netid.nil?
 
       netid
+    end
+
+    private
+
+    def render_request_flash(success:)
+      if request.format.json?
+        html = render_to_string(partial: '/shared/flash_msg', formats: [:html], layout: false)
+        render json: { success: success, html: html }
+      else
+        render partial: '/shared/flash_msg', layout: false
+      end
     end
   end
 end

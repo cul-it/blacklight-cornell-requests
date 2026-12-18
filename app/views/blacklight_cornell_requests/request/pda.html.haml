@@ -1,5 +1,5 @@
--title = the_vernaculator(@document['title_display'], @document['title_vern_display'])
--subtitle = the_vernaculator(@document['subtitle_display'], @document['subtitle_vern_display'])
+-title = field_plus_vern(@document['title_display'], @document['title_vern_display'])
+-subtitle = field_plus_vern(@document['subtitle_display'], @document['subtitle_vern_display'])
 = render :partial => 'shared/back_to_item'
 %h2
   = "Rush purchase request for user: #{@netid}"
