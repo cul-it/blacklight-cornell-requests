@@ -1,3 +1,3 @@
 module BlacklightCornellRequests
-  VERSION = '5.6'
+  VERSION = '5.6.1'
 end
